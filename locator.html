@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GTA VI - Localisateur Leonida</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1120; font-family: system-ui, sans-serif; }
+    .panel {
+      position: fixed; top: 12px; right: 12px; z-index: 1000;
+      width: min(320px, calc(100vw - 24px)); max-height: 72vh; overflow-y: auto;
+      background: rgba(15, 23, 42, 0.95); color: #f8fafc;
+      border: 1px solid #475569; border-radius: 12px; padding: 10px 12px; font-size: 12px;
+    }
+    .panel h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+    .row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    button, select, input[type="range"] { font-family: inherit; }
+    .btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
+      border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .spot {
+      border-top: 1px solid #334155; padding: 6px 0; display: flex; justify-content: space-between; gap: 8px; align-items: center;
+    }
+    .spot small { color: #94a3b8; display: block; }
+    .top-bar {
+      position: fixed; top: 12px; left: 60px; z-index: 1000;
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.94); color: #e2e8f0;
+      border: 1px solid #475569; border-radius: 8px; padding: 6px 10px; font-size: 12px;
+    }
+    .overlay-box { margin-top: 6px; padding-top: 6px; border-top: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="top-bar">
+    <div class="pill" id="posLabel">Pos : non définie</div>
+    <a class="pill" href="./index.html" style="text-decoration:none;font-weight:600;">Carte</a>
+    <button class="pill" id="togglePanel" type="button" style="cursor:pointer;font-weight:600;">Panneau</button>
+  </div>
+
+  <div class="panel" id="panel">
+    <h3>
+      <span>Localisation &amp; Swap</span>
+      <button class="btn" id="clearPos" type="button">Reset</button>
+    </h3>
+    <div class="row">
+      <button class="btn primary" id="setPosMode" type="button">Poser ma position</button>
+      <button class="btn" id="copyPos" type="button">Copier [x,y]</button>
+    </div>
+    <div class="row">
+      <select id="sectorSelect" class="btn" style="width:100%;">
+        <option value="">Aller à un secteur repère…</option>
+        <option value="128,-128">Centre / Vue globale</option>
+        <option value="190,-110">Côte Est / Vice (repère)</option>
+        <option value="90,-160">Ouest / Intérieur (repère)</option>
+        <option value="140,-210">Sud (repère)</option>
+      </select>
+    </div>
+
+    <div class="overlay-box">
+      <label for="imgInput" style="display:block;margin-bottom:4px;">Calque capture carte (local) :</label>
+      <input type="file" id="imgInput" accept="image/*" style="width:100%;font-size:11px;" />
+      <div class="row" style="margin-top:6px;align-items:center;">
+        <span>Opacité</span>
+        <input type="range" id="opacityRange" min="0.1" max="0.9" step="0.05" value="0.45" style="flex:1;" />
+      </div>
+    </div>
+
+    <div id="nearestList" style="margin-top:6px;"></div>
+  </div>
+
+  <script>
+    const POS_KEY = 'gta6_player_pos_v1';
+    let mode = 'night';
+    let pickMode = false;
+    let playerPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    let playerMarker = null;
+    let routeLine = null;
+    let overlayLayer = null;
+    let overlayUrl = null;
+    let parkings = [];
+    let parkingsLayer = null;
+
+    const map = L.map('map', {
+      crs: L.CRS.Simple,
+      minZoom: 0,
+      maxZoom: 5,
+      zoomSnap: 1,
+      zoomDelta: 1
+    });
+
+    const LeonidaTiles = L.TileLayer.extend({
+      getTileUrl: (coords) => `https://gta6.fbritoferreira.com/tiles/${mode}/${coords.z}/${coords.z},${coords.y},${coords.x}.webp`
+    });
+    const tileLayer = new LeonidaTiles({ tileSize: 256, minZoom: 0, maxZoom: 5, noWrap: true }).addTo(map);
+    map.setView([-128, 128], 0);
+
+    const posLabel = document.getElementById('posLabel');
+    const nearestList = document.getElementById('nearestList');
+
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+    const updateNearest = () => {
+      if (!playerPos || !parkings.length) {
+        nearestList.innerHTML = '<small style="color:#94a3b8;">Pose ta position pour trier les parkings proches.</small>';
+        return;
+      }
+      const sorted = parkings
+        .map(f => {
+          const c = f.geometry.coordinates;
+          return { f, d: dist([playerPos.lng, playerPos.lat], c) };
+        })
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 5);
+
+      nearestList.innerHTML = sorted.map(({ f, d }) => {
+        const p = f.properties || {};
+        const [x, y] = f.geometry.coordinates;
+        return `
+          <div class="spot">
+            <div>
+              <strong>${p.nom || 'Parking'}</strong>
+              <small>${p.statut || '-'} • dist ~${d.toFixed(1)}</small>
+            </div>
+            <button class="btn" type="button" onclick="window.focusSpot(${x}, ${y})">Voir</button>
+          </div>
+        `;
+      }).join('');
+    };
+
+    const drawPlayer = () => {
+      if (playerMarker) map.removeLayer(playerMarker);
+      if (!playerPos) {
+        posLabel.textContent = 'Pos : non définie';
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+        updateNearest();
+        return;
+      }
+      playerMarker = L.circleMarker([playerPos.lat, playerPos.lng], {
+        radius: 10, color: '#0f172a', weight: 2.5, fillColor: '#38bdf8', fillOpacity: 1
+      }).addTo(map).bindPopup('Ta position actuelle');
+      posLabel.textContent = `Pos : [${playerPos.lng.toFixed(1)}, ${playerPos.lat.toFixed(1)}]`;
+      updateNearest();
+    };
+
+    window.focusSpot = (x, y) => {
+      map.setView([y, x], Math.max(map.getZoom(), 2));
+      if (playerPos) {
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline([[playerPos.lat, playerPos.lng], [y, x]], {
+          color: '#38bdf8', dashArray: '6 6', weight: 2.5
+        }).addTo(map);
+      }
+    };
+
+    document.getElementById('setPosMode').addEventListener('click', (e) => {
+      pickMode = !pickMode;
+      e.target.textContent = pickMode ? 'Touche la carte…' : 'Poser ma position';
+    });
+
+    document.getElementById('clearPos').addEventListener('click', () => {
+      playerPos = null;
+      localStorage.removeItem(POS_KEY);
+      drawPlayer();
+    });
+
+    document.getElementById('copyPos').addEventListener('click', () => {
+      if (!playerPos) return;
+      const txt = `[${playerPos.lng.toFixed(1)}, ${playerPos.lat.toFixed(1)}]`;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      posLabel.textContent = `Copié : ${txt}`;
+    });
+
+    document.getElementById('sectorSelect').addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      const [x, y] = e.target.value.split(',').map(Number);
+      map.setView([y, x], 1);
+    });
+
+    document.getElementById('togglePanel').addEventListener('click', () => {
+      const p = document.getElementById('panel');
+      p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('imgInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (overlayLayer) map.removeLayer(overlayLayer);
+      if (overlayUrl) URL.revokeObjectURL(overlayUrl);
+      overlayUrl = URL.createObjectURL(file);
+      const b = map.getBounds();
+      overlayLayer = L.imageOverlay(overlayUrl, b, {
+        opacity: Number(document.getElementById('opacityRange').value),
+        interactive: false
+      }).addTo(map);
+    });
+
+    document.getElementById('opacityRange').addEventListener('input', (e) => {
+      if (overlayLayer) overlayLayer.setOpacity(Number(e.target.value));
+    });
+
+    map.on('click', (e) => {
+      if (!pickMode) return;
+      playerPos = { lng: e.latlng.lng, lat: e.latlng.lat };
+      localStorage.setItem(POS_KEY, JSON.stringify(playerPos));
+      pickMode = false;
+      document.getElementById('setPosMode').textContent = 'Poser ma position';
+      drawPlayer();
+    });
+
+    const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
+
+    fetch('./parkings_souterrains.geojson?v=' + Date.now())
+      .then(r => r.json())
+      .then(data => {
+        parkings = data.features || [];
+        parkingsLayer = L.geoJSON(data, {
+          coordsToLatLng: (c) => L.latLng(c[1], c[0]),
+          pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+            radius: 8, color: '#fff', weight: 2,
+            fillColor: colorByStatus(f.properties?.statut), fillOpacity: 0.95
+          }),
+          onEachFeature: (f, m) => {
+            const p = f.properties || {};
+            m.bindPopup(`<strong>${p.nom || 'Parking'}</strong><br>${p.statut || '-'}<br>${p.notes_braquage || ''}`);
+          }
+        }).addTo(map);
+        drawPlayer();
+      });
+  </script>
+</body>
+</html>
