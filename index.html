@@ -3,39 +3,28 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GTA VI - Parkings Souterrains</title>
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <title>GTA VI - Leonida Parkings</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
-    .maplibregl-popup-content {
-      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
-      border-radius: 10px; padding: 12px; max-width: 280px; font-size: 13px; line-height: 1.4;
-    }
-    .maplibregl-popup-tip { border-top-color: #1e293b !important; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; margin-bottom: 6px; text-transform: uppercase; }
-    .badge-teste { background: #16a34a; color: #fff; }
-    .badge-a_verifier { background: #ea580c; color: #fff; }
-    .badge-piege { background: #dc2626; color: #fff; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1120; font-family: system-ui, sans-serif; }
     .legend {
-      position: fixed; bottom: 16px; left: 16px; z-index: 10;
-      background: rgba(15, 23, 42, 0.92); color: #f8fafc !important;
+      position: fixed; bottom: 16px; left: 16px; z-index: 1000;
+      background: rgba(15, 23, 42, 0.92); color: #f8fafc;
       padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 12px;
       display: flex; gap: 10px; align-items: center;
     }
-    .legend span { color: #f8fafc; font-weight: 500; }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
     #status {
-      position: fixed; top: 12px; left: 12px; z-index: 10;
-      background: rgba(15, 23, 42, 0.9); color: #e2e8f0;
-      padding: 6px 10px; border-radius: 8px; border: 1px solid #475569;
-      font-size: 12px; max-width: 70vw;
+      position: fixed; top: 12px; left: 12px; z-index: 1000;
+      background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid #475569; font-size: 12px;
     }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div id="status">Chargement de la carte...</div>
+  <div id="status">Chargement Leonida...</div>
   <div class="legend">
     <span><i class="dot" style="background:#22c55e"></i>Testé</span>
     <span><i class="dot" style="background:#f97316"></i>À vérifier</span>
@@ -44,95 +33,94 @@
 
   <script>
     const statusEl = document.getElementById('status');
-
-    const fallbackStyle = {
-      version: 8,
-      sources: {
-        cartoDark: {
-          type: 'raster',
-          tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-          tileSize: 256,
-          attribution: '© OpenStreetMap contributors'
-        }
-      },
-      layers: [{ id: 'carto-layer', type: 'raster', source: 'cartoDark' }]
-    };
-
-    const map = new maplibregl.Map({
-      container: 'map',
-      style: fallbackStyle,
-      center: [-80.1918, 25.7617],
-      zoom: 11,
-      minZoom: 3,
-      maxZoom: 18
+    const map = L.map('map', {
+      crs: L.CRS.Simple,
+      minZoom: 0,
+      maxZoom: 5,
+      zoomSnap: 0.5
     });
 
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    const bounds = [[0, 0], [1000, 1000]];
+    map.fitBounds(bounds);
 
-    map.on('load', async () => {
-      try {
-        const res = await fetch('./parkings_souterrains.geojson?v=' + Date.now());
-        if (!res.ok) throw new Error('GeoJSON HTTP ' + res.status);
-        const geojson = await res.json();
+    // Essai des tuiles Leonida (Open GTA 6 Map)
+    const leonidaLayer = L.tileLayer(
+      'https://gta6.fbritoferreira.com/tiles/night/{z}/{z},{y},{x}.webp',
+      { minZoom: 0, maxZoom: 5, noWrap: true }
+    );
 
-        map.addSource('parkings', { type: 'geojson', data: geojson });
-
-        map.addLayer({
-          id: 'parkings-points',
-          type: 'circle',
-          source: 'parkings',
-          paint: {
-            'circle-radius': 9,
-            'circle-stroke-width': 2.5,
-            'circle-stroke-color': '#ffffff',
-            'circle-color': [
-              'match',
-              ['get', 'statut'],
-              'testé', '#22c55e',
-              'à_vérifier', '#f97316',
-              'piège', '#ef4444',
-              '#38bdf8'
-            ]
-          }
-        });
-
-        statusEl.textContent = `${geojson.features.length} parking(s) chargé(s)`;
-        setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
-
-        map.on('click', 'parkings-points', (e) => {
-          const f = e.features[0];
-          const p = f.properties;
-          const badgeClass =
-            p.statut === 'testé' ? 'badge-teste' :
-            p.statut === 'piège' ? 'badge-piege' : 'badge-a_verifier';
-
-          new maplibregl.Popup()
-            .setLngLat(f.geometry.coordinates)
-            .setHTML(`
-              <span class="badge ${badgeClass}">${p.statut || 'inconnu'}</span>
-              <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${p.nom || 'Parking'}</div>
-              <div style="color:#94a3b8;margin-bottom:6px;">${p.quartier || ''}</div>
-              <div><strong>Accès :</strong> ${p.acces || '-'}</div>
-              <div><strong>Sorties :</strong> ${p.sorties || '-'}</div>
-              <div style="margin-top:6px;"><strong>Notes :</strong> ${p.notes_braquage || '-'}</div>
-            `)
-            .addTo(map);
-        });
-
-        map.on('mouseenter', 'parkings-points', () => map.getCanvas().style.cursor = 'pointer');
-        map.on('mouseleave', 'parkings-points', () => map.getCanvas().style.cursor = '');
-
-        map.on('contextmenu', (e) => {
-          const coords = `[${e.lngLat.lng.toFixed(4)}, ${e.lngLat.lat.toFixed(4)}]`;
-          new maplibregl.Popup()
-            .setLngLat(e.lngLat)
-            .setHTML(`<strong>Nouvelles coords :</strong><br><code>${coords}</code>`)
-            .addTo(map);
-        });
-      } catch (err) {
-        statusEl.textContent = 'Erreur : ' + err.message;
-        console.error(err);
+    let tileErrors = 0;
+    leonidaLayer.on('tileerror', () => {
+      tileErrors++;
+      if (tileErrors > 8 && !map.hasLayer(fallbackLayer)) {
+        map.removeLayer(leonidaLayer);
+        fallbackLayer.addTo(map);
+        statusEl.textContent = 'Tuiles Leonida indisponibles : grille locale active';
       }
+    });
+
+    // Grille de secours neutre (sans API key) si les tuiles externes échouent
+    const GridFallback = L.GridLayer.extend({
+      createTile: function (coords) {
+        const tile = document.createElement('canvas');
+        const size = this.getTileSize();
+        tile.width = size.x;
+        tile.height = size.y;
+        const ctx = tile.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, size.x, size.y);
+        ctx.strokeStyle = '#1e293b';
+        ctx.strokeRect(0, 0, size.x, size.y);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(`Leonida z${coords.z} (${coords.x},${coords.y})`, 8, 20);
+        return tile;
+      }
+    });
+    const fallbackLayer = new GridFallback();
+    leonidaLayer.addTo(map);
+
+    const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
+
+    fetch('./parkings_souterrains.geojson?v=' + Date.now())
+      .then(r => r.json())
+      .then(geojson => {
+        const layer = L.geoJSON(geojson, {
+          coordsToLatLng: (coords) => L.latLng(coords[1], coords[0]),
+          pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+            radius: 9,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: colorByStatus(feature.properties?.statut),
+            fillOpacity: 0.95
+          }),
+          onEachFeature: (feature, marker) => {
+            const p = feature.properties || {};
+            marker.bindPopup(`
+              <strong>${p.nom || 'Parking'}</strong><br>
+              <small>${p.quartier || ''}</small><br>
+              <b>Statut :</b> ${p.statut || '-'}<br>
+              <b>Accès :</b> ${p.acces || '-'}<br>
+              <b>Sorties :</b> ${p.sorties || '-'}<br>
+              <b>Notes :</b> ${p.notes_braquage || '-'}
+            `);
+          }
+        }).addTo(map);
+
+        statusEl.textContent = `${geojson.features?.length || 0} parking(s) sur Leonida`;
+        setTimeout(() => { statusEl.style.display = 'none'; }, 3500);
+      })
+      .catch(err => {
+        statusEl.textContent = 'Erreur GeoJSON : ' + err.message;
+      });
+
+    map.on('contextmenu', (e) => {
+      const x = e.latlng.lng.toFixed(1);
+      const y = e.latlng.lat.toFixed(1);
+      L.popup()
+        .setLatLng(e.latlng)
+        .setContent(`Coords Leonida : <code>[${x}, ${y}]</code>`)
+        .openOn(map);
     });
   </script>
 </body>
