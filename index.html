@@ -10,20 +10,29 @@
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1120; font-family: system-ui, sans-serif; }
     .legend {
       position: fixed; bottom: 16px; left: 16px; z-index: 1000;
-      background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
       padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 12px;
-      display: flex; gap: 10px; align-items: center;
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
     }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .filter-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
+    }
+    .filter-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
     .toolbar {
       position: fixed; top: 12px; left: 60px; z-index: 1000;
       display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
     }
     .btn, #status {
-      background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.94); color: #e2e8f0;
       padding: 6px 10px; border-radius: 8px; border: 1px solid #475569; font-size: 12px;
     }
     .btn { cursor: pointer; font-weight: 600; }
+    .copy-btn {
+      margin-top: 6px; background: #0284c7; color: #fff; border: none;
+      border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -33,15 +42,19 @@
     <button class="btn" id="toggleMode" type="button">Jour / Nuit</button>
     <button class="btn" id="resetView" type="button">Centrer</button>
   </div>
-  <div class="legend">
-    <span><i class="dot" style="background:#22c55e"></i>Testé</span>
-    <span><i class="dot" style="background:#f97316"></i>À vérifier</span>
-    <span><i class="dot" style="background:#ef4444"></i>Piège</span>
+  <div class="legend" id="filters">
+    <button class="filter-btn active" data-filter="all" type="button">Tous</button>
+    <button class="filter-btn" data-filter="testé" type="button"><i class="dot" style="background:#22c55e"></i>Testé</button>
+    <button class="filter-btn" data-filter="à_vérifier" type="button"><i class="dot" style="background:#f97316"></i>À vérifier</button>
+    <button class="filter-btn" data-filter="piège" type="button"><i class="dot" style="background:#ef4444"></i>Piège</button>
   </div>
 
   <script>
     const statusEl = document.getElementById('status');
     let mode = 'night';
+    let currentFilter = 'all';
+    let geojsonData = { type: 'FeatureCollection', features: [] };
+    let markersLayer = null;
 
     const map = L.map('map', {
       crs: L.CRS.Simple,
@@ -52,79 +65,89 @@
     });
 
     const LeonidaTiles = L.TileLayer.extend({
-      getTileUrl: function (coords) {
-        const z = coords.z;
-        const x = coords.x;
-        const y = coords.y;
-        return `https://gta6.fbritoferreira.com/tiles/${mode}/${z}/${z},${y},${x}.webp`;
-      }
+      getTileUrl: (coords) => `https://gta6.fbritoferreira.com/tiles/${mode}/${coords.z}/${coords.z},${coords.y},${coords.x}.webp`
     });
 
-    let layer = new LeonidaTiles({
-      tileSize: 256,
-      minZoom: 0,
-      maxZoom: 5,
-      noWrap: true
-    }).addTo(map);
-
+    let tileLayer = new LeonidaTiles({ tileSize: 256, minZoom: 0, maxZoom: 5, noWrap: true }).addTo(map);
     const centerMap = () => map.setView([-128, 128], 0);
     centerMap();
 
+    const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
+
+    const renderMarkers = () => {
+      if (markersLayer) map.removeLayer(markersLayer);
+      const filtered = currentFilter === 'all'
+        ? geojsonData.features
+        : geojsonData.features.filter(f => (f.properties?.statut || 'à_vérifier') === currentFilter);
+
+      markersLayer = L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
+        coordsToLatLng: (coords) => L.latLng(coords[1], coords[0]),
+        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+          radius: 9,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: colorByStatus(feature.properties?.statut),
+          fillOpacity: 0.95
+        }),
+        onEachFeature: (feature, marker) => {
+          const p = feature.properties || {};
+          marker.bindPopup(`
+            <strong>${p.nom || 'Parking'}</strong><br>
+            <small>${p.quartier || ''}</small><br>
+            <b>Statut :</b> ${p.statut || '-'}<br>
+            <b>Accès :</b> ${p.acces || '-'}<br>
+            <b>Sorties :</b> ${p.sorties || '-'}<br>
+            <b>Notes :</b> ${p.notes_braquage || '-'}
+          `);
+        }
+      }).addTo(map);
+
+      statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'}) • ${filtered.length}/${geojsonData.features.length} spot(s)`;
+    };
+
     document.getElementById('toggleMode').addEventListener('click', () => {
       mode = mode === 'night' ? 'day' : 'night';
-      map.removeLayer(layer);
-      layer = new LeonidaTiles({
-        tileSize: 256,
-        minZoom: 0,
-        maxZoom: 5,
-        noWrap: true
-      }).addTo(map);
-      statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'})`;
+      map.removeLayer(tileLayer);
+      tileLayer = new LeonidaTiles({ tileSize: 256, minZoom: 0, maxZoom: 5, noWrap: true }).addTo(map);
+      renderMarkers();
     });
 
     document.getElementById('resetView').addEventListener('click', centerMap);
 
-    const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderMarkers();
+      });
+    });
 
     fetch('./parkings_souterrains.geojson?v=' + Date.now())
       .then(r => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then(geojson => {
-        L.geoJSON(geojson, {
-          coordsToLatLng: (coords) => L.latLng(coords[1], coords[0]),
-          pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-            radius: 9,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: colorByStatus(feature.properties?.statut),
-            fillOpacity: 0.95
-          }),
-          onEachFeature: (feature, marker) => {
-            const p = feature.properties || {};
-            marker.bindPopup(`
-              <strong>${p.nom || 'Parking'}</strong><br>
-              <small>${p.quartier || ''}</small><br>
-              <b>Statut :</b> ${p.statut || '-'}<br>
-              <b>Accès :</b> ${p.acces || '-'}<br>
-              <b>Sorties :</b> ${p.sorties || '-'}<br>
-              <b>Notes :</b> ${p.notes_braquage || '-'}
-            `);
-          }
-        }).addTo(map);
-
-        statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'}) • ${geojson.features?.length || 0} spot(s)`;
+      .then(data => {
+        geojsonData = data || { type: 'FeatureCollection', features: [] };
+        renderMarkers();
       })
       .catch(err => {
         statusEl.textContent = 'Erreur GeoJSON : ' + err.message;
       });
 
+    window.copyCoords = (text) => {
+      navigator.clipboard?.writeText(text).catch(() => {});
+    };
+
     map.on('contextmenu', (e) => {
       const coords = `[${e.latlng.lng.toFixed(1)}, ${e.latlng.lat.toFixed(1)}]`;
       L.popup()
         .setLatLng(e.latlng)
-        .setContent(`Coords Leonida : <code>${coords}</code>`)
+        .setContent(`
+          Coords Leonida : <code>${coords}</code><br>
+          <button class="copy-btn" type="button" onclick="window.copyCoords('${coords}')">Copier</button>
+        `)
         .openOn(map);
     });
   </script>
