@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GTA VI - Parkings Souterrains</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
+    .maplibregl-popup-content {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 12px; max-width: 280px; font-size: 13px; line-height: 1.4;
+    }
+    .maplibregl-popup-tip { border-top-color: #1e293b !important; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; margin-bottom: 6px; text-transform: uppercase; }
+    .badge-teste { background: #16a34a; color: #fff; }
+    .badge-a_verifier { background: #ea580c; color: #fff; }
+    .badge-piege { background: #dc2626; color: #fff; }
+    .legend {
+      position: fixed; bottom: 16px; left: 16px; z-index
+
+cd ~/gta6-map
+
+cat <<'EOF' > index.html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GTA VI - Parkings Souterrains</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
+    .maplibregl-popup-content {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 12px; max-width: 280px; font-size: 13px; line-height: 1.4;
+    }
+    .maplibregl-popup-tip { border-top-color: #1e293b !important; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; margin-bottom: 6px; text-transform: uppercase; }
+    .badge-teste { background: #16a34a; color: #fff; }
+    .badge-a_verifier { background: #ea580c; color: #fff; }
+    .badge-piege { background: #dc2626; color: #fff; }
+    .legend {
+      position: fixed; bottom: 16px; left: 16px; z-index: 10;
+      background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+      padding: 8px 12px; border-radius: 10px; border: 1px solid #334155; font-size: 12px;
+      display: flex; gap: 10px; align-items: center;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#22c55e"></i>Testé</span>
+    <span><i class="dot" style="background:#f97316"></i>À vérifier</span>
+    <span><i class="dot" style="background:#ef4444"></i>Piège</span>
+  </div>
+
+  <script>
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://gta6.fbritoferreira.com/style-night.json',
+      center: [-80.1918, 25.7617],
+      zoom: 11,
+      minZoom: 4,
+      maxZoom: 18
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+    map.on('load', async () => {
+      try {
+        const res = await fetch('./parkings_souterrains.geojson?v=' + Date.now());
+        const geojson = await res.json();
+
+        map.addSource('parkings', { type: 'geojson', data: geojson });
+
+        map.addLayer({
+          id: 'parkings-points',
+          type: 'circle',
+          source: 'parkings',
+          paint: {
+            'circle-radius': 9,
+            'circle-stroke-width': 2.5,
+            'circle-stroke-color': '#ffffff',
+            'circle-color': [
+              'match',
+              ['get', 'statut'],
+              'testé', '#22c55e',
+              'à_vérifier', '#f97316',
+              'piège', '#ef4444',
+              '#38bdf8'
+            ]
+          }
+        });
+
+        map.on('click', 'parkings-points', (e) => {
+          const f = e.features[0];
+          const p = f.properties;
+          const badgeClass =
+            p.statut === 'testé' ? 'badge-teste' :
+            p.statut === 'piège' ? 'badge-piege' : 'badge-a_verifier';
+
+          new maplibregl.Popup()
+            .setLngLat(f.geometry.coordinates)
+            .setHTML(`
+              <span class="badge ${badgeClass}">${p.statut || 'inconnu'}</span>
+              <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${p.nom || 'Parking'}</div>
+              <div style="color:#94a3b8;margin-bottom:6px;">${p.quartier || ''}</div>
+              <div><strong>Accès :</strong> ${p.acces || '-'}</div>
+              <div><strong>Sorties :</strong> ${p.sorties || '-'}</div>
+              <div style="margin-top:6px;"><strong>Notes :</strong> ${p.notes_braquage || '-'}</div>
+            `)
+            .addTo(map);
+        });
+
+        map.on('mouseenter', 'parkings-points', () => map.getCanvas().style.cursor = 'pointer');
+        map.on('mouseleave', 'parkings-points', () => map.getCanvas().style.cursor = '');
+
+        // Clic sur la carte pour copier rapidement les coordonnées [lng, lat] d'un nouveau parking
+        map.on('contextmenu', (e) => {
+          const coords = `[${e.lngLat.lng.toFixed(4)}, ${e.lngLat.lat.toFixed(4)}]`;
+          new maplibregl.Popup()
+            .setLngLat(e.lngLat)
+            .setHTML(`<strong>Nouvelles coords :</strong><br><code>${coords}</code>`)
+            .addTo(map);
+        });
+      } catch (err) {
+        console.error('Erreur chargement GeoJSON:', err);
+      }
+    });
+  </script>
+</body>
+</html>
