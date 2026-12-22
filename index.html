@@ -15,16 +15,24 @@
       display: flex; gap: 10px; align-items: center;
     }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
-    #status {
-      position: fixed; top: 12px; left: 12px; z-index: 1000;
+    .toolbar {
+      position: fixed; top: 12px; left: 60px; z-index: 1000;
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    }
+    .btn, #status {
       background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
       padding: 6px 10px; border-radius: 8px; border: 1px solid #475569; font-size: 12px;
     }
+    .btn { cursor: pointer; font-weight: 600; }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div id="status">Chargement Leonida...</div>
+  <div class="toolbar">
+    <div id="status">Leonida (Nuit)</div>
+    <button class="btn" id="toggleMode" type="button">Jour / Nuit</button>
+    <button class="btn" id="resetView" type="button">Centrer</button>
+  </div>
   <div class="legend">
     <span><i class="dot" style="background:#22c55e"></i>Testé</span>
     <span><i class="dot" style="background:#f97316"></i>À vérifier</span>
@@ -33,59 +41,58 @@
 
   <script>
     const statusEl = document.getElementById('status');
+    let mode = 'night';
+
     const map = L.map('map', {
       crs: L.CRS.Simple,
       minZoom: 0,
       maxZoom: 5,
-      zoomSnap: 0.5
+      zoomSnap: 1,
+      zoomDelta: 1
     });
 
-    const bounds = [[0, 0], [1000, 1000]];
-    map.fitBounds(bounds);
-
-    // Essai des tuiles Leonida (Open GTA 6 Map)
-    const leonidaLayer = L.tileLayer(
-      'https://gta6.fbritoferreira.com/tiles/night/{z}/{z},{y},{x}.webp',
-      { minZoom: 0, maxZoom: 5, noWrap: true }
-    );
-
-    let tileErrors = 0;
-    leonidaLayer.on('tileerror', () => {
-      tileErrors++;
-      if (tileErrors > 8 && !map.hasLayer(fallbackLayer)) {
-        map.removeLayer(leonidaLayer);
-        fallbackLayer.addTo(map);
-        statusEl.textContent = 'Tuiles Leonida indisponibles : grille locale active';
+    const LeonidaTiles = L.TileLayer.extend({
+      getTileUrl: function (coords) {
+        const z = coords.z;
+        const x = coords.x;
+        const y = coords.y;
+        return `https://gta6.fbritoferreira.com/tiles/${mode}/${z}/${z},${y},${x}.webp`;
       }
     });
 
-    // Grille de secours neutre (sans API key) si les tuiles externes échouent
-    const GridFallback = L.GridLayer.extend({
-      createTile: function (coords) {
-        const tile = document.createElement('canvas');
-        const size = this.getTileSize();
-        tile.width = size.x;
-        tile.height = size.y;
-        const ctx = tile.getContext('2d');
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, size.x, size.y);
-        ctx.strokeStyle = '#1e293b';
-        ctx.strokeRect(0, 0, size.x, size.y);
-        ctx.fillStyle = '#64748b';
-        ctx.font = '12px sans-serif';
-        ctx.fillText(`Leonida z${coords.z} (${coords.x},${coords.y})`, 8, 20);
-        return tile;
-      }
+    let layer = new LeonidaTiles({
+      tileSize: 256,
+      minZoom: 0,
+      maxZoom: 5,
+      noWrap: true
+    }).addTo(map);
+
+    const centerMap = () => map.setView([-128, 128], 0);
+    centerMap();
+
+    document.getElementById('toggleMode').addEventListener('click', () => {
+      mode = mode === 'night' ? 'day' : 'night';
+      map.removeLayer(layer);
+      layer = new LeonidaTiles({
+        tileSize: 256,
+        minZoom: 0,
+        maxZoom: 5,
+        noWrap: true
+      }).addTo(map);
+      statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'})`;
     });
-    const fallbackLayer = new GridFallback();
-    leonidaLayer.addTo(map);
+
+    document.getElementById('resetView').addEventListener('click', centerMap);
 
     const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
 
     fetch('./parkings_souterrains.geojson?v=' + Date.now())
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
       .then(geojson => {
-        const layer = L.geoJSON(geojson, {
+        L.geoJSON(geojson, {
           coordsToLatLng: (coords) => L.latLng(coords[1], coords[0]),
           pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
             radius: 9,
@@ -107,19 +114,17 @@
           }
         }).addTo(map);
 
-        statusEl.textContent = `${geojson.features?.length || 0} parking(s) sur Leonida`;
-        setTimeout(() => { statusEl.style.display = 'none'; }, 3500);
+        statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'}) • ${geojson.features?.length || 0} spot(s)`;
       })
       .catch(err => {
         statusEl.textContent = 'Erreur GeoJSON : ' + err.message;
       });
 
     map.on('contextmenu', (e) => {
-      const x = e.latlng.lng.toFixed(1);
-      const y = e.latlng.lat.toFixed(1);
+      const coords = `[${e.latlng.lng.toFixed(1)}, ${e.latlng.lat.toFixed(1)}]`;
       L.popup()
         .setLatLng(e.latlng)
-        .setContent(`Coords Leonida : <code>[${x}, ${y}]</code>`)
+        .setContent(`Coords Leonida : <code>${coords}</code>`)
         .openOn(map);
     });
   </script>
