@@ -1,0 +1,22 @@
+{
+  "type": "FeatureCollection",
+  "name": "parkings_souterrains_gta6",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-80.1918, 25.7617]
+      },
+      "properties": {
+        "id": "ps-001",
+        "nom": "Parking Tour Centrale (Exemple)",
+        "quartier": "Vice City - Downtown",
+        "acces": "Rampe large côté Nord, 2 niveaux sous-sol",
+        "sorties": "Double sortie (Nord + ruelle Est)",
+        "statut": "testé",
+        "notes_braquage": "Idéal pour swap rapide après braquage. Couvre bien la vue hélico."
+      }
+    }
+  ]
+}
