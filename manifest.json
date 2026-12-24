@@ -1,0 +1,16 @@
+{
+  "name": "GTA VI - Carte Leonida",
+  "short_name": "GTA VI Map",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://gta6.fbritoferreira.com/tiles/night/0/0,0,0.webp",
+      "sizes": "256x256",
+      "type": "image/webp"
+    }
+  ]
+}
