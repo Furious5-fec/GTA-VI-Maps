@@ -3,155 +3,149 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GTA VI - Leonida Parkings</title>
+  <title>GTA VI - Leonida HQ</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1120; font-family: system-ui, sans-serif; }
-    .legend {
-      position: fixed; bottom: 16px; left: 16px; z-index: 1000;
-      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
-      padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; font-size: 12px;
-      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
-    }
-    .filter-btn {
-      background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
-      border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
-    }
-    .filter-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
-    .toolbar {
-      position: fixed; top: 12px; left: 60px; z-index: 1000;
-      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
-    }
-    .btn, #status {
-      background: rgba(15, 23, 42, 0.94); color: #e2e8f0;
-      padding: 6px 10px; border-radius: 8px; border: 1px solid #475569; font-size: 12px;
-    }
-    .btn { cursor: pointer; font-weight: 600; }
-    .copy-btn {
-      margin-top: 6px; background: #0284c7; color: #fff; border: none;
-      border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
+    :root { --bg:#0b1120; --panel:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; overflow:hidden; }
+    #app { display:flex; flex-direction:column; width:100%; height:100%; }
+    .view { display:none; position:relative; flex:1; overflow:hidden; }
+    .view.active { display:flex; flex-direction:column; }
+    #map { width:100%; height:100%; }
+    .map-top { position:absolute; top:10px; left:54px; right:10px; z-index:900; display:flex; gap:6px; flex-wrap:wrap; pointer-events:none; }
+    .map-top > * { pointer-events:auto; }
+    .map-filters { position:absolute; bottom:10px; left:10px; right:10px; z-index:900; display:flex; gap:6px; overflow-x:auto; }
+    .btn,.chip { background:rgba(15,23,42,.94); color:var(--text); border:1px solid #475569; border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+    .btn.primary,.chip.active { background:var(--accent); color:#0b1120; border-color:var(--accent); }
+    .btn.danger { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .btn.sm { padding:4px 8px; font-size:11px; }
+    .scroll-pane { flex:1; overflow-y:auto; padding:12px; padding-bottom:24px; }
+    .header-bar { background:var(--panel); border-bottom:1px solid var(--border); padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+    .search-row { display:flex; gap:6px; }
+    input,select,textarea { background:var(--card); color:var(--text); border:1px solid #475569; border-radius:8px; padding:8px 10px; font-size:13px; width:100%; }
+    textarea { min-height:90px; resize:vertical; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; }
+    .card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:700; text-transform:uppercase; }
+    .st-testé{background:#16a34a;color:#fff}.st-à_vérifier{background:#ea580c;color:#fff}.st-piège{background:#dc2626;color:#fff}
+    .muted { color:var(--muted); font-size:12px; }
+    .actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .bottom-nav { height:58px; background:var(--panel); border-top:1px solid var(--border); display:flex; }
+    .nav-btn { flex:1; background:none; border:none; color:var(--muted); font-size:11px; font-weight:600; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; }
+    .nav-btn.active { color:var(--accent); }
+    .poi-pin { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; border:2.5px solid #fff; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:2000; display:none; align-items:flex-end; justify-content:center; padding:10px; }
+    .modal-backdrop.open { display:flex; }
+    .modal { background:var(--panel); border:1px solid #475569; border-radius:14px; width:min(460px,100%); max-height:90vh; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .leaflet-popup-content-wrapper,.leaflet-popup-tip { background:#1e293b; color:#f8fafc; }
+    .toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:#0284c7; color:#fff; padding:7px 14px; border-radius:999px; font-size:12px; font-weight:600; z-index:3000; display:none; }
   </style>
 </head>
 <body>
-  <div id="map"></div>
-  <div class="toolbar">
-    <div id="status">Leonida (Nuit)</div>
-    <button class="btn" id="toggleMode" type="button">Jour / Nuit</button>
-    <button class="btn" id="resetView" type="button">Centrer</button>
-  </div>
-  <div class="legend" id="filters">
-    <button class="filter-btn active" data-filter="all" type="button">Tous</button>
-    <button class="filter-btn" data-filter="testé" type="button"><i class="dot" style="background:#22c55e"></i>Testé</button>
-    <button class="filter-btn" data-filter="à_vérifier" type="button"><i class="dot" style="background:#f97316"></i>À vérifier</button>
-    <button class="filter-btn" data-filter="piège" type="button"><i class="dot" style="background:#ef4444"></i>Piège</button>
-  </div>
-
-  <script>
-    const statusEl = document.getElementById('status');
-    let mode = 'night';
-    let currentFilter = 'all';
-    let geojsonData = { type: 'FeatureCollection', features: [] };
-    let markersLayer = null;
-
-    const map = L.map('map', {
-      crs: L.CRS.Simple,
-      minZoom: 0,
-      maxZoom: 5,
-      zoomSnap: 1,
-      zoomDelta: 1
-    });
-
-    const LeonidaTiles = L.TileLayer.extend({
-      getTileUrl: (coords) => `https://gta6.fbritoferreira.com/tiles/${mode}/${coords.z}/${coords.z},${coords.y},${coords.x}.webp`
-    });
-
-    let tileLayer = new LeonidaTiles({ tileSize: 256, minZoom: 0, maxZoom: 5, noWrap: true }).addTo(map);
-    const centerMap = () => map.setView([-128, 128], 0);
-    centerMap();
-
-    const colorByStatus = (s) => s === 'testé' ? '#22c55e' : s === 'piège' ? '#ef4444' : '#f97316';
-
-    const renderMarkers = () => {
-      if (markersLayer) map.removeLayer(markersLayer);
-      const filtered = currentFilter === 'all'
-        ? geojsonData.features
-        : geojsonData.features.filter(f => (f.properties?.statut || 'à_vérifier') === currentFilter);
-
-      markersLayer = L.geoJSON({ type: 'FeatureCollection', features: filtered }, {
-        coordsToLatLng: (coords) => L.latLng(coords[1], coords[0]),
-        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-          radius: 9,
-          color: '#ffffff',
-          weight: 2,
-          fillColor: colorByStatus(feature.properties?.statut),
-          fillOpacity: 0.95
-        }),
-        onEachFeature: (feature, marker) => {
-          const p = feature.properties || {};
-          marker.bindPopup(`
-            <strong>${p.nom || 'Parking'}</strong><br>
-            <small>${p.quartier || ''}</small><br>
-            <b>Statut :</b> ${p.statut || '-'}<br>
-            <b>Accès :</b> ${p.acces || '-'}<br>
-            <b>Sorties :</b> ${p.sorties || '-'}<br>
-            <b>Notes :</b> ${p.notes_braquage || '-'}
-          `);
-        }
-      }).addTo(map);
-
-      statusEl.textContent = `Leonida (${mode === 'night' ? 'Nuit' : 'Jour'}) • ${filtered.length}/${geojsonData.features.length} spot(s)`;
-    };
-
-    document.getElementById('toggleMode').addEventListener('click', () => {
-      mode = mode === 'night' ? 'day' : 'night';
-      map.removeLayer(tileLayer);
-      tileLayer = new LeonidaTiles({ tileSize: 256, minZoom: 0, maxZoom: 5, noWrap: true }).addTo(map);
-      renderMarkers();
-    });
-
-    document.getElementById('resetView').addEventListener('click', centerMap);
-
-    document.querySelectorAll('.filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentFilter = btn.dataset.filter;
-        renderMarkers();
-      });
-    });
-
-    fetch('./parkings_souterrains.geojson?v=' + Date.now())
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(data => {
-        geojsonData = data || { type: 'FeatureCollection', features: [] };
-        renderMarkers();
-      })
-      .catch(err => {
-        statusEl.textContent = 'Erreur GeoJSON : ' + err.message;
-      });
-
-    window.copyCoords = (text) => {
-      navigator.clipboard?.writeText(text).catch(() => {});
-    };
-
-    map.on('contextmenu', (e) => {
-      const coords = `[${e.latlng.lng.toFixed(1)}, ${e.latlng.lat.toFixed(1)}]`;
-      L.popup()
-        .setLatLng(e.latlng)
-        .setContent(`
-          Coords Leonida : <code>${coords}</code><br>
-          <button class="copy-btn" type="button" onclick="window.copyCoords('${coords}')">Copier</button>
-        `)
-        .openOn(map);
-    });
-  </script>
-</body>
-</html>
+<div id="app">
+  <section id="view-map" class="view active">
+    <div id="map"></div>
+    <div class="map-top">
+      <button class="btn primary" id="btnAddMode" type="button">＋ Ajouter</button>
+      <button class="btn" id="btnPosMode" type="button">◎ Position</button>
+      <button class="btn" id="btnMode" type="button">Nuit</button>
+      <button class="btn" id="btnCenter" type="button">Centrer</button>
+      <button class="btn" id="btnImport" type="button">Importer</button>
+      <button class="btn" id="btnExport" type="button">Exporter</button>
+      <input type="file" id="fileInput" accept=".json,.geojson" style="display:none" />
+    </div>
+    <div class="map-filters" id="mapFilters"></div>
+  </section>
+  <section id="view-list" class="view">
+    <div class="header-bar">
+      <div class="search-row">
+        <input type="search" id="searchInput" placeholder="Rechercher nom, quartier, notes..." />
+        <select id="statusFilter" style="width:auto;min-width:110px;">
+          <option value="all">Tous statuts</option>
+          <option value="testé">Testé</option>
+          <option value="à_vérifier">À vérifier</option>
+          <option value="piège">Piège</option>
+        </select>
+      </div>
+      <div id="listCatFilters" style="display:flex;gap:6px;overflow-x:auto;"></div>
+    </div>
+    <div class="scroll-pane" id="listContainer"></div>
+  </section>
+  <section id="view-notes" class="view">
+    <div class="header-bar" style="flex-direction:row;justify-content:space-between;align-items:center;">
+      <strong>Notes &amp; Plans</strong>
+      <button class="btn primary sm" id="btnNewNote" type="button">＋ Note</button>
+    </div>
+    <div class="scroll-pane" id="notesContainer"></div>
+  </section>
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="map" type="button">🗺️ Carte</button>
+    <button class="nav-btn" data-tab="list" type="button">📋 Liste</button>
+    <button class="nav-btn" data-tab="notes" type="button">📝 Notes</button>
+  </nav>
+</div>
+<div class="modal-backdrop" id="poiModal">
+  <form class="modal" id="poiForm">
+    <h3 id="modalTitle" style="margin:0;">Spot</h3>
+    <input type="hidden" id="fId" /><input type="hidden" id="fCoords" />
+    <input type="text" id="fNom" required placeholder="Nom" />
+    <div class="grid-2">
+      <select id="fCat"><option value="parking">🅿️ Parking</option><option value="garage">🚗 Garage</option><option value="magasin">🏪 Magasin</option><option value="planque">🏠 Planque</option><option value="note">📌 Note</option></select>
+      <select id="fStatut"><option value="à_vérifier">À vérifier</option><option value="testé">Testé</option><option value="piège">Piège</option></select>
+    </div>
+    <input type="text" id="fQuartier" placeholder="Quartier" />
+    <div class="grid-2"><input type="text" id="fAcces" placeholder="Accès" /><input type="text" id="fSorties" placeholder="Sorties" /></div>
+    <textarea id="fNotes" placeholder="Notes tactiques..."></textarea>
+    <div class="actions" style="justify-content:flex-end;">
+      <button class="btn" id="btnCancelModal" type="button">Annuler</button>
+      <button class="btn primary" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const K_P='hq_pois',K_N='hq_notes',K_O='hq_pos';
+const CATS={all:{label:'Tous',icon:'✦',color:'#38bdf8'},parking:{label:'Parkings',icon:'🅿️',color:'#22c55e'},garage:{label:'Garages',icon:'🚗',color:'#3b82f6'},magasin:{label:'Magasins',icon:'🏪',color:'#f59e0b'},planque:{label:'Planques',icon:'🏠',color:'#a855f7'},note:{label:'Notes',icon:'📌',color:'#ec4899'}};
+let pois=JSON.parse(localStorage.getItem(K_P)||'null')||[{type:'Feature',geometry:{type:'Point',coordinates:[128,-128]},properties:{id:'p-1',nom:'Parking Exemple',quartier:'Centre',categorie:'parking',statut:'testé',acces:'Rampe',sorties:'2',notes_braquage:'Spot exemple'}}];
+let notes=JSON.parse(localStorage.getItem(K_N)||'null')||[{id:'n-1',title:'Checklist braquage',body:'- Parking proche\n- Véhicule discret'}];
+let playerPos=JSON.parse(localStorage.getItem(K_O)||'null'),mode='night',cat='all',status='all',act=null;
+const saveP=()=>localStorage.setItem(K_P,JSON.stringify(pois)),saveN=()=>localStorage.setItem(K_N,JSON.stringify(notes));
+const toast=(m)=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2000)};
+const map=L.map('map',{crs:L.CRS.Simple,minZoom:0,maxZoom:5,zoomSnap:1,zoomDelta:1});
+const Tiles=L.TileLayer.extend({getTileUrl:c=>`https://gta6.fbritoferreira.com/tiles/${mode}/${c.z}/${c.z},${c.y},${c.x}.webp`});
+let tLayer=new Tiles({tileSize:256,minZoom:0,maxZoom:5,noWrap:true}).addTo(map);
+const center=()=>map.setView([-128,128],0); center();
+let mLayer=L.layerGroup().addTo(map),pMarker=null,rLine=null;
+const dist=c=>playerPos?Math.hypot(playerPos.lng-c[0],playerPos.lat-c[1]):null;
+const filtered=()=>{const q=(searchInput.value||'').toLowerCase().trim();return pois.filter(f=>{const p=f.properties||{};if(cat!=='all'&&(p.categorie||'parking')!==cat)return!1;if(status!=='all'&&(p.statut||'à_vérifier')!==status)return!1;return!q||`${p.nom||''} ${p.quartier||''} ${p.notes_braquage||''}`.toLowerCase().includes(q)})};
+const drawMap=()=>{mLayer.clearLayers();filtered().forEach(f=>{const p=f.properties||{},[x,y]=f.geometry.coordinates,ci=CATS[p.categorie]||CATS.parking,bc=p.statut==='testé'?'#22c55e':p.statut==='piège'?'#ef4444':'#f97316';const m=L.marker([y,x],{icon:L.divIcon({className:'',html:`<div class="poi-pin" style="background:${ci.color};border-color:${bc}">${ci.icon}</div>`,iconSize:[28,28],iconAnchor:[14,14]})});m.bindPopup(`<b>${ci.icon} ${p.nom||'Spot'}</b><br><small>${p.quartier||''}</small><br>${p.notes_braquage||''}<div class="actions"><button class="btn sm primary" onclick="editPoi('${p.id}')">Modifier</button><button class="btn sm danger" onclick="delPoi('${p.id}')">Suppr.</button></div>`);mLayer.addLayer(m)});if(pMarker)map.removeLayer(pMarker);if(playerPos)pMarker=L.circleMarker([playerPos.lat,playerPos.lng],{radius:9,color:'#0b1120',weight:2.5,fillColor:'#38bdf8',fillOpacity:1}).addTo(map)};
+const renderChips=()=>{const h=Object.entries(CATS).map(([k,c])=>`<button class="chip ${cat===k?'active':''}" data-cat="${k}" type="button">${c.icon} ${c.label}</button>`).join('');mapFilters.innerHTML=listCatFilters.innerHTML=h;document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;renderAll()})};
+const renderList=()=>{const items=filtered().slice();if(playerPos)items.sort((a,b)=>dist(a.geometry.coordinates)-dist(b.geometry.coordinates));listContainer.innerHTML=items.map(f=>{const p=f.properties||{},ci=CATS[p.categorie]||CATS.parking,d=dist(f.geometry.coordinates);return`<div class="card"><div class="card-head"><div><b>${ci.icon} ${p.nom||'Spot'}</b><div class="muted">${p.quartier||''}${d!==null?` • ~${d.toFixed(1)}`:''}</div></div><span class="badge st-${p.statut||'à_vérifier'}">${p.statut||'à_vérifier'}</span></div><div style="font-size:12px">${p.notes_braquage||''}</div><div class="actions"><button class="btn sm primary" onclick="focusPoi('${p.id}')">Carte</button><button class="btn sm" onclick="editPoi('${p.id}')">Modifier</button><button class="btn sm danger" onclick="delPoi('${p.id}')">Suppr.</button></div></div>`}).join('')||'<p class="muted">Aucun point.</p>'};
+const renderNotes=()=>{notesContainer.innerHTML=notes.map((n,i)=>`<div class="card"><div class="card-head"><input type="text" value="${(n.title||'').replace(/"/g,'&quot;')}" oninput="notes[${i}].title=this.value;saveN()" /><button class="btn sm danger" onclick="notes.splice(${i},1);saveN();renderNotes()" type="button">✕</button></div><textarea oninput="notes[${i}].body=this.value;saveN()">${n.body||''}</textarea></div>`).join('')};
+const renderAll=()=>{renderChips();drawMap();renderList()};
+const switchTab=t=>{document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('view-'+t).classList.add('active');document.querySelector(`[data-tab="${t}"]`).classList.add('active');if(t==='map')setTimeout(()=>map.invalidateSize(),50)};
+document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+const openModal=(coords,ex=null)=>{const p=ex?.properties||{};modalTitle.textContent=ex?'Modifier':'Nouveau spot';fId.value=p.id||'';fCoords.value=JSON.stringify(coords);fNom.value=p.nom||'';fCat.value=p.categorie||'parking';fStatut.value=p.statut||'à_vérifier';fQuartier.value=p.quartier||'';fAcces.value=p.acces||'';fSorties.value=p.sorties||'';fNotes.value=p.notes_braquage||'';poiModal.classList.add('open')};
+btnCancelModal.onclick=()=>poiModal.classList.remove('open');
+poiForm.onsubmit=e=>{e.preventDefault();const id=fId.value||('poi-'+Date.now()),feat={type:'Feature',geometry:{type:'Point',coordinates:JSON.parse(fCoords.value)},properties:{id,nom:fNom.value.trim(),categorie:fCat.value,statut:fStatut.value,quartier:fQuartier.value.trim(),acces:fAcces.value.trim(),sorties:fSorties.value.trim(),notes_braquage:fNotes.value.trim()}};const i=pois.findIndex(x=>x.properties?.id===id);if(i>=0)pois[i]=feat;else pois.push(feat);saveP();renderAll();poiModal.classList.remove('open');toast('Enregistré')};
+window.editPoi=id=>{const f=pois.find(x=>x.properties?.id===id);if(f)openModal(f.geometry.coordinates,f)};
+window.delPoi=id=>{pois=pois.filter(x=>x.properties?.id!==id);saveP();renderAll();toast('Supprimé')};
+window.focusPoi=id=>{const f=pois.find(x=>x.properties?.id===id);if(!f)return;const[x,y]=f.geometry.coordinates;switchTab('map');map.setView([y,x],Math.max(map.getZoom(),2));if(playerPos){if(rLine)map.removeLayer(rLine);rLine=L.polyline([[playerPos.lat,playerPos.lng],[y,x]],{color:'#38bdf8',dashArray:'6 6',weight:2.5}).addTo(map)}};
+btnNewNote.onclick=()=>{notes.unshift({id:'n-'+Date.now(),title:'Note',body:''});saveN();renderNotes()};
+const resetAct=()=>{act=null;btnAddMode.textContent='＋ Ajouter';btnPosMode.textContent='◎ Position'};
+btnAddMode.onclick=e=>{if(act==='add')return resetAct();resetAct();act='add';e.target.textContent='Toucher…'};
+btnPosMode.onclick=e=>{if(act==='pos')return resetAct();resetAct();act='pos';e.target.textContent='Toucher…'};
+btnMode.onclick=e=>{mode=mode==='night'?'day':'night';e.target.textContent=mode==='night'?'Nuit':'Jour';map.removeLayer(tLayer);tLayer=new Tiles({tileSize:256,minZoom:0,maxZoom:5,noWrap:true}).addTo(map)};
+btnCenter.onclick=center;
+map.on('click',e=>{if(act==='add'){const c=[+e.latlng.lng.toFixed(1),+e.latlng.lat.toFixed(1)];resetAct();openModal(c)}else if(act==='pos'){playerPos={lng:e.latlng.lng,lat:e.latlng.lat};localStorage.setItem(K_O,JSON.stringify(playerPos));resetAct();renderAll();toast('Position OK')}});
+btnExport.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features:pois},null,2)],{type:'application/json'}));a.download='parkings_souterrains.geojson';a.click();toast('Exporté')};
+btnImport.onclick=()=>fileInput.click();
+fileInput.onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{const j=JSON.parse(await f.text());if(Array.isArray(j.features)){pois=j.features;saveP();renderAll();toast('Importé')}}catch(_){toast('JSON invalide')}e.target.value=''};
+searchInput.oninput=renderAll;statusFilter.onchange=e=>{status=e.target.value;renderAll()};
+renderAll();renderNotes();
+</script></body></html>
