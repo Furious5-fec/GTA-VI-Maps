@@ -6,7 +6,10 @@
       "type": "Feature",
       "geometry": {
         "type": "Point",
-        "coordinates": [-80.1918, 25.7617]
+        "coordinates": [
+          -80.1918,
+          25.7617
+        ]
       },
       "properties": {
         "id": "ps-001",
@@ -16,6 +19,126 @@
         "sorties": "Double sortie (Nord + ruelle Est)",
         "statut": "testé",
         "notes_braquage": "Idéal pour swap rapide après braquage. Couvre bien la vue hélico."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          128.0,
+          -128.0
+        ]
+      },
+      "properties": {
+        "id": "ch4-planque",
+        "nom": "Planque Chapitre 4",
+        "quartier": "Leonida (à recaler)",
+        "categorie": "planque",
+        "statut": "à_vérifier",
+        "acces": "Accès discret à vérifier",
+        "sorties": "Sorties à cartographier",
+        "notes_braquage": "Planque principale du Chapitre 4 — recaler coords sur Leonida."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          140.0,
+          -122.0
+        ]
+      },
+      "properties": {
+        "id": "gar-01",
+        "nom": "Garage / Swap Véhicules",
+        "quartier": "À préciser",
+        "categorie": "garage",
+        "statut": "à_vérifier",
+        "acces": "Rampe / portail",
+        "sorties": "1-2 issues",
+        "notes_braquage": "Garage repéré sur carte communautaire — noter capacité & étoiles."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          118.0,
+          -135.0
+        ]
+      },
+      "properties": {
+        "id": "mag-01",
+        "nom": "Magasin / Ravitaillement",
+        "quartier": "À préciser",
+        "categorie": "magasin",
+        "statut": "à_vérifier",
+        "acces": "Entrée façade",
+        "sorties": "Sortie arrière à tester",
+        "notes_braquage": "Magasin / commerce utile avant ou après braquage."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.0,
+          -138.0
+        ]
+      },
+      "properties": {
+        "id": "bnk-01",
+        "nom": "Banque / Coffre",
+        "quartier": "À préciser",
+        "categorie": "note",
+        "statut": "à_vérifier",
+        "acces": "Hall / accès latéral",
+        "sorties": "Itinéraire fuite",
+        "notes_braquage": "Banque — repérer caméras, angles morts et parking le plus proche."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          112.0,
+          -120.0
+        ]
+      },
+      "properties": {
+        "id": "com-01",
+        "nom": "Commerce / Cible secondaire",
+        "quartier": "À préciser",
+        "categorie": "magasin",
+        "statut": "à_vérifier",
+        "acces": "Rue principale",
+        "sorties": "Ruelle",
+        "notes_braquage": "Commerce générique (bijouterie, station, supérette, etc.)."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          134.0,
+          -146.0
+        ]
+      },
+      "properties": {
+        "id": "pay-01",
+        "nom": "Prêteur sur salaire (Payday)",
+        "quartier": "À préciser",
+        "categorie": "note",
+        "statut": "à_vérifier",
+        "acces": "Comptoir / accès",
+        "sorties": "Sortie rapide",
+        "notes_braquage": "Prêteur sur salaire / cash express — vérifier horaires & sécurité."
       }
     }
   ]
